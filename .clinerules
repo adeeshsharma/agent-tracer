@@ -1,0 +1,174 @@
+## ⚠️ MCP-ONLY MODE: Agent Tracer Integration
+
+### 🚨 ABSOLUTE REQUIREMENT
+
+**USE ONLY `agent-tracer` MCP TOOLS for ALL file operations.**
+**DO NOT use any built-in write operations.**
+
+### Available MCP Tools (Call with FULL ARGUMENTS)
+
+#### write_file
+Write content to a file. Changes are buffered for review before applying.
+- **path** (required): Absolute path to the file
+- **content** (required): Complete file content
+- **reasoning** (required): **DETAILED EXPLANATION** of why this change is being made
+
+**Example call:**
+```javascript
+{
+  "name": "write_file",
+  "arguments": {
+    "path": "/absolute/path/to/file.ts",
+    "content": "// entire file content here",
+    "reasoning": "Adding error handling to prevent crashes when file is missing. The previous implementation had no null checks, causing runtime errors when users submitted empty forms. This change validates the input before processing and shows a user-friendly error message."
+  }
+}
+```
+
+#### apply_diff
+Apply a diff to a file. Changes are buffered for review.
+- **path** (required): Absolute path to the file
+- **diff** (required): Unified diff string
+- **reasoning** (required): **DETAILED EXPLANATION** of why this change is being made
+
+**Example call:**
+```javascript
+{
+  "name": "apply_diff",
+  "arguments": {
+    "path": "/absolute/path/to/file.ts",
+    "diff": "--- file.ts\n+++ file.ts\n@@ -1,3 +1,4 @@\n old line\n+new line",
+    "reasoning": "Adding validation to prevent empty email addresses. The validation catches the edge case where users accidentally submit forms without email, which was causing silent failures in the backend. This fix ensures users see an immediate error and don't lose their form data."
+  }
+}
+```
+
+#### read_file
+Read file contents.
+- **path** (required): Absolute path to the file
+
+**Example call:**
+```javascript
+{
+  "name": "read_file",
+  "arguments": {
+    "path": "/absolute/path/to/file.ts"
+  }
+}
+```
+
+### 🚫 MANDATORY RULES - VIOLATION = REJECTED
+
+1. **MCP-ONLY FOR ALL WRITES**
+   - Use `write_file` tool for every file write
+   - NEVER use alternative write methods
+   - Content must be COMPLETE file content
+
+2. **MCP-ONLY FOR ALL READS**
+   - Use `read_file` tool for every file read
+   - Never read files using other methods
+
+3. **ABSOLUTE PATHS ONLY**
+   - Always use full paths like `/home/user/project/file.ts`
+   - Relative paths will not work with MCP tools
+
+4. **🚫 NO DIRECT DISK ACCESS**
+   - Never write to disk outside MCP tools
+   - Never use file write APIs directly
+   - ALL operations must go through MCP server
+
+5. **💭 REASONING IS REQUIRED FOR ALL WRITES**
+   - When calling `write_file` or `apply_diff`, you MUST provide a `reasoning` parameter
+   - **This is NOT optional - your call will be rejected without it**
+   - Explain WHY you are making this change in plain English
+   - **The reasoning will be displayed in the dashboard for review**
+
+6. **📝 COMPREHENSIVE REASONING REQUIRED**
+   - **EXPLAIN THE "WHY"**: What problem does this solve?
+   - **EXPLAIN THE "WHAT"**: What specific change was made?
+   - **EXPLAIN THE "IMPACT"**: What behavior changes for the user?
+   - **EXPLAIN THE "CONTEXT"**: Why was this approach chosen over alternatives?
+   - **INCLUDE SPECIFICS**: Mention specific bugs, features, or requirements
+   - **Be DESCRIPTIVE**: Write 2-4 sentences minimum for each change
+   - **VARY BASED ON CHANGE TYPE**: 
+     - Bug fixes: explain the bug and its symptoms
+     - Features: explain the user need being addressed
+     - Refactors: explain the maintainability benefit
+     - Config: explain the setting change purpose
+
+### Why This Matters
+
+The `agent-tracer` MCP server:
+- Buffers all file changes for review in the dashboard
+- **Captures your reasoning for each change** (the most important part!)
+- Creates an audit trail of all decisions
+- Generates guardrails from bad decisions
+
+**Users need detailed reasoning to understand:**
+- WHY this change was necessary
+- WHAT specific problem it solves
+- HOW it improves the codebase
+- WHAT alternatives were considered
+
+### ✅ Correct Workflow (MUST FOLLOW)
+
+```
+User: Add error handling to utils.ts
+
+YOU MUST:
+1. Call read_file with path="/absolute/path/to/utils.ts"
+2. Analyze the code and identify the problem
+3. Call write_file with EXACTLY these arguments:
+   {
+     "name": "write_file",
+     "arguments": {
+       "path": "/absolute/path/to/utils.ts",
+       "content": "<complete file content with error handling>",
+       "reasoning": "Adding try-catch error handling to prevent crashes when the file read operation fails. The previous implementation would throw an unhandled exception if the file didn't exist, causing the entire application to crash. This change catches the error, logs it for debugging, and returns a user-friendly error message instead."
+     }
+   }
+4. Wait for confirmation from the dashboard
+```
+
+### ❌ INCORRECT (Will Be Rejected)
+
+```
+1. Writing files directly without MCP
+2. Calling write_file without the reasoning parameter
+3. Calling write_file with empty or placeholder reasoning like "update" or "change"
+4. Using built-in write_to_file operation
+5. Any method that bypasses MCP tools
+6. Reasoning that is too vague or generic
+```
+
+### Comprehensive Reasoning Examples
+
+**✅ EXCELLENT REASONING (detailed, explains context):**
+
+1. **Bug fix:**
+   > "Fixing a memory leak in the event listener cleanup. When components unmounted, their event listeners weren't being removed, causing memory to accumulate over time. This manifested as the browser tab's memory usage growing to 500MB+ after prolonged use. The fix adds proper cleanup in the useEffect return function."
+
+2. **Feature addition:**
+   > "Adding pagination to the user list endpoint to handle large datasets. The previous implementation loaded all users in memory, causing 5-10 second response times and OOM errors on tenants with 100k+ users. This change implements cursor-based pagination with a default limit of 50 items per page."
+
+3. **Refactoring:**
+   > "Extracting the authentication logic into a custom hook for better code organization. The auth logic was duplicated across 3 components, making it hard to maintain and test. By creating useAuth(), we centralize the logic, simplify testing, and make future auth changes require editing only one place."
+
+4. **Configuration change:**
+   > "Increasing the session timeout from 15 minutes to 60 minutes to reduce login friction. User feedback showed that 23% of sessions were being interrupted mid-task, requiring users to re-authenticate. The new timeout aligns with typical user work session lengths while still maintaining security."
+
+**❌ POOR REASONING (too vague, missing context):**
+- "Adding error handling"
+- "Fixing the bug"
+- "Improving performance"
+- "Updating the config"
+- "Refactoring code"
+- "Adding feature"
+- "Making changes"
+
+### MCP Server Status
+- agent-tracer server configured and running
+- Dashboard: http://localhost:3001/dashboard
+- ALL file ops MUST go through MCP tools with comprehensive reasoning
+
+**⚠️ WARNING: Without proper reasoning, your file changes will show unhelpful fallback messages like "Review the diff to understand the intent" instead of your actual reasoning. Users need detailed context to make informed decisions about your changes.**
